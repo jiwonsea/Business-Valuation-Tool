@@ -115,8 +115,8 @@ backtest/        7 Python files — calibration infrastructure
 └── __init__.py
 
 discovery/       News-driven company recommendation pipeline
-scheduler/       Weekly automation (news → scoring → valuation → delivery) + local run state (runs/state.db) + selection universe reader (universe.py)
-references/      Dated assumption files + the selection universe (universe.yaml)
+scheduler/       Weekly automation (news → scoring → valuation → delivery) + local run state (runs/state.db) + selection universe reader (universe.py) + trading calendar (trading_calendar.py)
+references/      Dated assumption files + the selection universe (universe.yaml) + the KR/US trading calendar (trading_calendar.yaml)
 output/          Excel builder (7-sheet workbook with charts)
 db/              Supabase persistence (valuations, snapshots, outcomes)
 ```
@@ -192,6 +192,20 @@ Every weekly run started with `python cli.py --weekly` or `python -m scheduler.w
 ## Selection Universe
 
 [references/universe.yaml](references/universe.yaml) lists the companies the planned target selection will pick from, and [scheduler/universe.py](scheduler/universe.py) is its reader: `load_universe()` returns the whole validated list or raises `UniverseError` with every problem it found (an unquoted ticker that YAML read as a number, a sector outside the fixed list, a repeated ticker, and so on). The file currently holds **30 pilot companies** (15 Korea, 15 US) and says so itself (`coverage: pilot`). It is not the full KOSPI200 + S&P500 universe, and nothing in the weekly run reads it yet. The sector, the financial flag and the semiconductor flag are this repository's own hand classification, not an official one; the industry code is the raw KSIC or SIC code, kept as a record.
+
+## Trading Calendar
+
+[references/trading_calendar.yaml](references/trading_calendar.yaml) lists the weekdays on which the Korean and US stock markets are closed, and the trading days with other hours than usual, from **2024-12-01 to 2027-12-31**. The days come from the exchanges' own schedules and notices; the hours of the four Korean special days come from press reports of KRX notices. [scheduler/trading_calendar.py](scheduler/trading_calendar.py) is its reader. `load_trading_calendar()` returns the whole validated calendar or raises `TradingCalendarError`, and the calendar answers the date questions of the planned earnings pipeline:
+
+| Question | Call |
+|----------|------|
+| Is it a trading day? | `is_trading_day(market, day)` |
+| Which day is ten trading days before the announcement day D? | `nth_trading_day(market, D, -10)` |
+| How many trading days are left until D? | `trading_days_left(market, day, D)` |
+| When does the market open and close, in local and Korean time? | `session(market, day)` |
+| Which is the last regular session before the results come out? | `seal_deadline(market, D, timing)` |
+
+A day outside the period is refused, never guessed, so the file needs the next year's dates every December. Holidays announced after its `as_of` date are not in it until someone adds them. Nothing in the weekly run reads the calendar yet.
 
 ## Environment Variables
 

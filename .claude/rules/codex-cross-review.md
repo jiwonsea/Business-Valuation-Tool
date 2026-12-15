@@ -7,17 +7,20 @@ paths: ["**/*.py", "**/*.yaml", "**/*.md"]
 BVT 엔진·모델 개선의 표준 절차. 2026-07-13 4라운드에서 확립. **핵심 원칙: Codex를 신뢰하지 말고 검증하라.**
 
 ## 루프
+지금의 배치(2026-11-14부터): **Claude가 구현하고 Codex는 읽기 전용으로 검토한다.**
 ```
-Claude 구축
-  → Codex 평가 (6축 60점 · [필수]/[권고] · GO / CONDITIONAL GO / NO-GO)
+Claude 정책 확정본
+  → Codex 정책 검토 (read-only · [필수]/[권고] · GO / CONDITIONAL GO / NO-GO)  ⚠️ 코드 작성 전
   → Claude가 Codex 주장을 독립 재현  ⚠️ 믿지 말고 재계산·재실행
-  → Claude 반박/수용 판정 + 조건부 승인
-  → Codex 정책 확정본 회신  ⚠️ 코드 수정 전
-  → Claude 정책 승인 (조건 명시)
-  → Codex 구현
-  → Claude 검증 (독립 재현 + 회귀표)
-  → 반복
+  → 재현되면 수정, 안 되면 반박 기록 → 재검토 (아래 "NO-GO 자동 재검토 루프")
+  → 정책 GO (조건이 "실행 후 확인"뿐인 CONDITIONAL GO도 진행하고 조건을 추적한다)
+  → Claude 구현 (실패하는 테스트 먼저) + 자체 검증 (전체 테스트 + 회귀표)
+  → Codex 구현 검토 (read-only · 판정 같음)
+  → Claude 독립 재현 → 수정/반박 → 재검토
+  → 구현 GO (같은 기준) → 결과 문서 → 커밋·푸시·PR은 Jiwon 지시로
 ```
+
+Codex에게 구현을 맡길 때는 그 전의 배치(2026-07-13 확립)를 따른다: Claude 구축 → Codex 평가(6축 60점 · 판정 같음) → Claude 독립 재현 → Claude 반박/수용 판정 + 조건부 승인 → Codex 정책 확정본 회신(코드 수정 전) → Claude 정책 승인(조건 명시) → Codex 구현 → Claude 검증(독립 재현 + 회귀표) → 반복. 바로 아래의 10건과 "반복 실패 패턴 6가지"는 그 배치에서 나온 기록이다.
 
 이 루프로 잠복 결함 10건 발견: 단위 100배 오판(주당 106,526원 vs 1,065원) · SOTP 클램프 무언의 삭감 · MC가 PBV 세그먼트 skip(중앙값 −401원) · MC 비결정성(PYTHONHASHSEED) · Peer가 EV/EBITDA와 EV/Sales 직접 비교("−94.7% 할인") · Sensitivity 음수 축·죽은 열축 · Relative Valuation 기준일 혼용 · console이 적용 안 한 distress 할인을 "적용했다"고 거짓 출력 · DCF skip해놓고 "시장 내재 WACC" 출력 · as-of 가격을 실시간가가 덮어씀.
 

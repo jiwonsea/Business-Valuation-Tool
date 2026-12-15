@@ -1,0 +1,162 @@
+# Trading calendar for KR (KRX) and US (NYSE, Nasdaq). Read by scheduler/trading_calendar.py.
+#
+# Regular session only, in local time: Asia/Seoul for KR, America/New_York for US.
+# Quote every time: unquoted 15:30 is the integer 930 to YAML. Dates stay unquoted.
+# A closure is a weekday without trading; weekends are not listed.
+# filings_accepted (KR only): no trading, but DART takes filings that day. DART's own
+# daily list shows 505 filings on 2024-12-31, 597 on 2025-12-31, and none on 2025-05-01
+# or 2026-05-01. For 2026-12-31 and 2027-12-31 it is expected, not yet seen.
+#
+# A day outside first_day..last_day is refused, never guessed. When to edit this file:
+#   - every December: add the next year's block for both markets, move last_day and as_of
+#   - mid December: KRX announces the opening time of the first session of the year
+#     (2027-01-04 was not announced on as_of; the two years before opened at 10:00)
+#   - early November: KRX announces the hours of the college entrance exam day
+#     (2027 not announced on as_of; the two years before ran 10:00-16:30)
+#   - whenever a temporary holiday or an unscheduled closure is announced
+schema_version: 1
+as_of: 2026-12-15
+first_day: 2024-12-01
+last_day: 2027-12-31
+markets:
+  KR:
+    sources:
+      - "KRX closing days, open.krx.co.kr MKD01100305, years 2024 to 2027, read 2026-12-15"
+      - "KRX regular session 09:00-15:30, regulation.krx.co.kr RGL03010100, read 2026-12-15"
+      - "KRX releases of 2024-12-17 and 2025-12-18 (first session of the year), 2025-10-30 and 2026-11-05 (exam day); hours as reported by the press"
+      - "DART daily filing list, dart.fss.or.kr dsac001, for filings_accepted, read 2026-12-15"
+    years:
+      - year: 2024
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2024-12-25, name: "성탄절"}
+          - {date: 2024-12-31, name: "연말휴장일", filings_accepted: true}
+      - year: 2025
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2025-01-01, name: "신정"}
+          - {date: 2025-01-27, name: "임시공휴일"}
+          - {date: 2025-01-28, name: "설날"}
+          - {date: 2025-01-29, name: "설날"}
+          - {date: 2025-01-30, name: "설날"}
+          - {date: 2025-03-03, name: "삼일절(대체휴일)"}
+          - {date: 2025-05-01, name: "근로자의날"}
+          - {date: 2025-05-05, name: "석가탄신일"}
+          - {date: 2025-05-06, name: "어린이날(대체휴일)"}
+          - {date: 2025-06-03, name: "임시공휴일"}
+          - {date: 2025-06-06, name: "현충일"}
+          - {date: 2025-08-15, name: "광복절"}
+          - {date: 2025-10-03, name: "개천절"}
+          - {date: 2025-10-06, name: "추석"}
+          - {date: 2025-10-07, name: "추석"}
+          - {date: 2025-10-08, name: "추석(대체휴일)"}
+          - {date: 2025-10-09, name: "한글날"}
+          - {date: 2025-12-25, name: "성탄절"}
+          - {date: 2025-12-31, name: "연말휴장일", filings_accepted: true}
+        special_hours:
+          - {date: 2025-01-02, open: "10:00", close: "15:30", name: "연초 개장일"}
+          - {date: 2025-11-13, open: "10:00", close: "16:30", name: "대학수학능력시험일"}
+      - year: 2026
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2026-01-01, name: "신정"}
+          - {date: 2026-02-16, name: "설날"}
+          - {date: 2026-02-17, name: "설날"}
+          - {date: 2026-02-18, name: "설날"}
+          - {date: 2026-03-02, name: "삼일절(대체휴일)"}
+          - {date: 2026-05-01, name: "근로자의날"}
+          - {date: 2026-05-05, name: "어린이날"}
+          - {date: 2026-05-25, name: "석가탄신일(대체휴일)"}
+          - {date: 2026-06-03, name: "임시공휴일"}
+          - {date: 2026-07-17, name: "제헌절"}
+          - {date: 2026-08-17, name: "광복절(대체휴일)"}
+          - {date: 2026-09-24, name: "추석"}
+          - {date: 2026-09-25, name: "추석"}
+          - {date: 2026-10-05, name: "개천절(대체휴일)"}
+          - {date: 2026-10-09, name: "한글날"}
+          - {date: 2026-12-25, name: "성탄절"}
+          - {date: 2026-12-31, name: "연말휴장일", filings_accepted: true}
+        special_hours:
+          - {date: 2026-01-02, open: "10:00", close: "15:30", name: "연초 개장일"}
+          - {date: 2026-11-19, open: "10:00", close: "16:30", name: "대학수학능력시험일"}
+      - year: 2027
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2027-01-01, name: "신정"}
+          - {date: 2027-02-08, name: "설날"}
+          - {date: 2027-02-09, name: "설날(대체휴일)"}
+          - {date: 2027-03-01, name: "삼일절"}
+          - {date: 2027-05-03, name: "노동절(대체휴일)"}
+          - {date: 2027-05-05, name: "어린이날"}
+          - {date: 2027-05-13, name: "석가탄신일"}
+          - {date: 2027-07-19, name: "제헌절(대체휴일)"}
+          - {date: 2027-08-16, name: "광복절(대체휴일)"}
+          - {date: 2027-09-14, name: "추석"}
+          - {date: 2027-09-15, name: "추석"}
+          - {date: 2027-09-16, name: "추석"}
+          - {date: 2027-10-04, name: "개천절(대체휴일)"}
+          - {date: 2027-10-11, name: "한글날(대체휴일)"}
+          - {date: 2027-12-27, name: "성탄절(대체휴일)"}
+          - {date: 2027-12-31, name: "연말휴장일", filings_accepted: true}
+  US:
+    sources:
+      - "NYSE holidays and trading hours, nyse.com/trade/hours-calendars, 2026 to 2028, read 2026-12-15"
+      - "ICE releases of 2023-11-10 and 2024-11-08 (NYSE holidays and early closes 2024 to 2027)"
+      - "ICE release of 2024-12-30 (closed on 2025-01-09, National Day of Mourning)"
+      - "Nasdaq holiday schedule, nasdaq.com, 2026 and 2027, same days as NYSE, read 2026-12-15"
+    years:
+      - year: 2024
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2024-12-25, name: "Christmas Day"}
+        special_hours:
+          - {date: 2024-12-24, open: "09:30", close: "13:00", name: "day before Christmas"}
+      - year: 2025
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2025-01-01, name: "New Year's Day"}
+          - {date: 2025-01-09, name: "National Day of Mourning (President Carter)"}
+          - {date: 2025-01-20, name: "Martin Luther King, Jr. Day"}
+          - {date: 2025-02-17, name: "Washington's Birthday"}
+          - {date: 2025-04-18, name: "Good Friday"}
+          - {date: 2025-05-26, name: "Memorial Day"}
+          - {date: 2025-06-19, name: "Juneteenth"}
+          - {date: 2025-07-04, name: "Independence Day"}
+          - {date: 2025-09-01, name: "Labor Day"}
+          - {date: 2025-11-27, name: "Thanksgiving Day"}
+          - {date: 2025-12-25, name: "Christmas Day"}
+        special_hours:
+          - {date: 2025-07-03, open: "09:30", close: "13:00", name: "day before Independence Day"}
+          - {date: 2025-11-28, open: "09:30", close: "13:00", name: "day after Thanksgiving"}
+          - {date: 2025-12-24, open: "09:30", close: "13:00", name: "day before Christmas"}
+      - year: 2026
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2026-01-01, name: "New Year's Day"}
+          - {date: 2026-01-19, name: "Martin Luther King, Jr. Day"}
+          - {date: 2026-02-16, name: "Washington's Birthday"}
+          - {date: 2026-04-03, name: "Good Friday"}
+          - {date: 2026-05-25, name: "Memorial Day"}
+          - {date: 2026-06-19, name: "Juneteenth"}
+          - {date: 2026-07-03, name: "Independence Day (observed)"}
+          - {date: 2026-09-07, name: "Labor Day"}
+          - {date: 2026-11-26, name: "Thanksgiving Day"}
+          - {date: 2026-12-25, name: "Christmas Day"}
+        special_hours:
+          - {date: 2026-11-27, open: "09:30", close: "13:00", name: "day after Thanksgiving"}
+          - {date: 2026-12-24, open: "09:30", close: "13:00", name: "day before Christmas"}
+      - year: 2027
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2027-01-01, name: "New Year's Day"}
+          - {date: 2027-01-18, name: "Martin Luther King, Jr. Day"}
+          - {date: 2027-02-15, name: "Washington's Birthday"}
+          - {date: 2027-03-26, name: "Good Friday"}
+          - {date: 2027-05-31, name: "Memorial Day"}
+          - {date: 2027-06-18, name: "Juneteenth (observed)"}
+          - {date: 2027-07-05, name: "Independence Day (observed)"}
+          - {date: 2027-09-06, name: "Labor Day"}
+          - {date: 2027-11-25, name: "Thanksgiving Day"}
+          - {date: 2027-12-24, name: "Christmas Day (observed)"}
+        special_hours:
+          - {date: 2027-11-26, open: "09:30", close: "13:00", name: "day after Thanksgiving"}

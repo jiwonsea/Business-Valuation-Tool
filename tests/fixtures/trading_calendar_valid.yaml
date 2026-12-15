@@ -1,0 +1,59 @@
+# Test fixture for tests/test_trading_calendar.py. Hand-written: not a real calendar.
+# The content hash pinned in the tests was worked out from this file without the module.
+schema_version: 1
+as_of: 2030-12-01
+first_day: 2030-12-16
+last_day: 2032-01-16
+markets:
+  KR:
+    sources:
+      - "test fixture, hand-written"
+    years:
+      - year: 2030
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2030-12-25, name: "성탄절"}
+          - {date: 2030-12-31, name: "연말휴장일", filings_accepted: true}
+      - year: 2031
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2031-01-01, name: "신정"}
+          - {date: 2031-01-22, name: "설날"}
+          - {date: 2031-01-23, name: "설날"}
+          - {date: 2031-01-24, name: "설날"}
+          - {date: 2031-05-05, name: "어린이날"}
+          - {date: 2031-12-25, name: "성탄절"}
+          - {date: 2031-12-31, name: "연말휴장일", filings_accepted: true}
+        special_hours:
+          - {date: 2031-01-02, open: "10:00", close: "15:30", name: "연초 개장일"}
+          - {date: 2031-11-20, open: "10:00", close: "16:30", name: "대학수학능력시험일"}
+      - year: 2032
+        regular: {open: "09:00", close: "15:30"}
+        closures:
+          - {date: 2032-01-01, name: "신정"}
+  US:
+    sources:
+      - "test fixture, hand-written"
+      - "a second line"
+    years:
+      - year: 2030
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2030-12-25, name: "Christmas Day"}
+        special_hours:
+          - {date: 2030-12-24, open: "09:30", close: "13:00", name: "day before Christmas"}
+      - year: 2031
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2031-01-01, name: "New Year's Day"}
+          - {date: 2031-07-04, name: "Independence Day"}
+          - {date: 2031-11-27, name: "Thanksgiving Day"}
+          - {date: 2031-12-25, name: "Christmas Day"}
+        special_hours:
+          - {date: 2031-07-03, open: "09:30", close: "13:00", name: "day before Independence Day"}
+          - {date: 2031-11-28, open: "09:30", close: "13:00", name: "day after Thanksgiving"}
+          - {date: 2031-12-24, open: "09:30", close: "13:00", name: "day before Christmas"}
+      - year: 2032
+        regular: {open: "09:30", close: "16:00"}
+        closures:
+          - {date: 2032-01-01, name: "New Year's Day"}

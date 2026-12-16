@@ -1,5 +1,5 @@
 ---
-paths: ["scheduler/**/*.py", "references/universe.yaml"]
+paths: ["scheduler/**/*.py", "references/universe.yaml", "references/trading_calendar.yaml"]
 ---
 
 # Scheduler Gotchas
@@ -33,6 +33,22 @@ paths: ["scheduler/**/*.py", "references/universe.yaml"]
 - A new field is optional with a default; the hash leaves out fields at their default, so files that do not use the new field keep their hash. Aliases, merge keys and repeated keys are refused on purpose: the keys of an entry are exactly the keys written in it.
 - Tests build their broken files from `tests/fixtures/universe_valid.yaml`. The test of the tracked data file checks that it is valid, not what it holds (the list changes every quarter). The pinned fixture hash was computed from the plain YAML data, not by calling `content_hash()`; when the fixture changes, recompute it independently the same way.
 - What a dependency imports differs by Python version: on 3.11 `import pydantic` pulls in `asyncio` and `ssl`, on 3.14 it does not. The side-effect test imports `ssl`, `yaml` and `pydantic` before it replaces `socket.socket`; keep that order (the first CI run of PR 37 failed without it, and this PC has no Python 3.11 to show it locally).
+
+## Trading Calendar (trading_calendar.py, K-1C-2)
+
+- `references/trading_calendar.yaml` (KR and US, 2024-12-01 to 2027-12-31) is where the earnings pipeline takes closures and market hours from; `scheduler/trading_calendar.py` is its only reader. Nothing calls `load_trading_calendar()` yet: announcement dates are K-1C-3, the selection windows K-1D. Do not count weekdays in a script and do not swap in a calendar package: `exchange_calendars` 4.13.4 has KRX open on 2026-07-17 and 2027-07-19 (Constitution Day and its substitute, both closed) and has no exam-day hours for 2026-11-19.
+- When to edit the file: every December add the next year's block for **both** markets and move `last_day` and `as_of` together (a block without the new `last_day`, or the reverse, is refused as `YEAR_COVERAGE`); mid December, the KRX opening time of the first session of the year (2027-01-04 was not announced on 2026-12-15 and is not in the file); early November, the KRX hours of the college entrance exam day; and whenever a temporary holiday or closure is announced. Nothing reminds you or notices a missing closure: a D-n counted across it is then off by one day, and after `last_day` every question is refused.
+- Quote every time: unquoted `15:30` is the integer 930 to PyYAML and is refused (`SCHEMA`). Dates stay unquoted: a quoted date is text and is refused too.
+- Whole or nothing, as for the universe: a frozen `TradingCalendar` or `TradingCalendarError` (14 codes, `PROBLEM_CODES`). The calendar's questions raise `OutsideCalendarError` (a `ValueError`) when the day, or any day they have to walk to, lies outside the period. Do not catch it and fall back to counting weekdays.
+- D is the local date on which the results are first made public: the New York date for US, not the KST date. The module never reads the clock; the caller passes today as a `date` in the market's local time (a `datetime` is a `TypeError`).
+- D-n is `nth_trading_day(market, D, -n)`. `trading_days_left(market, day, until)` counts `day <= t < until`, so D-n gives n. The K-1A and K-1C-1 scripts counted `(start, end]`: equal when both ends are trading days, one more when only the start is a closed day. Do not mix the two in one comparison.
+- `seal_deadline()` gives the last regular session before the results; a seal is valid until its `closes_at`. Only `after_close` on a trading day leaves D's own session; `before_open`, `during_session` and `unknown` give the trading day before D. Use `unknown` when the time is not known.
+- Exam-day trap: KRX runs 10:00-16:30 on the November exam day. While that year's row is missing, the calendar says 15:30, a 16:00 announcement looks like `after_close`, and the deadline comes out one trading day late. Until that year's exam-day row is confirmed to be in the file, classify KR announcements between 15:30 and 16:30 in November as `unknown`. Another special-hours row in November is not that confirmation. The code that turns times into `timing` (K-1C-3) has to carry this rule; the calendar does not.
+- `filings_accepted: true` marks only the KR year-end closure, a day without trading on which DART takes filings. The rows for 2026-12-31 and 2027-12-31 are expected from the two years before, not observed. `filings_accepted("US", day)` raises `ValueError`: SEC filing days are not recorded.
+- `content_hash()` works like the universe's (validated content, not file bytes), and `name`, `sources` and `as_of` are in it: correcting a source line changes the hash although no date changed.
+- `scheduler/strict_yaml.py` (no aliases, merge keys or repeated keys; one-line text; a list must be a list) is shared with `universe.py`. A change there changes both readers: run `tests/test_universe.py` and `tests/test_trading_calendar.py`.
+- The test of the tracked file pins the kinds of special hours (US 09:30-13:00; KR 10:00-15:30 and 10:00-16:30), because a mistyped early close passes the loader. When it fails on a new row, read the notice again before adding the kind.
+- `zoneinfo` has no system time zone data on Windows; the `tzdata` package supplies it. No dependency list here names it: it comes in with `pandas` (`requirements-lock.txt`: "via pandas"). Without it the import of `trading_calendar` fails on Windows.
 
 ## Discovery & News Pipeline (weekly_run.py)
 

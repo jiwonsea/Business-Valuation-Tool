@@ -1,0 +1,164 @@
+# How each company has announced its results. Read by scheduler/earnings_practice.py.
+#
+# Written by hand from observations. It never makes or changes a date, a state or a
+# release: it only labels what the earnings calendar shows. When a company changes its
+# habit, edit its row after a quarter of evidence, not before.
+#
+# first_release, in at least 7 of every 8 observed quarters:
+#   notice_in_time         a notice 6 or more trading days before the first release
+#   notice_late            a notice, but 5 trading days or fewer before
+#   prelim_without_notice  preliminary results came first, without a notice
+#   no_notice              no notice, other cases included
+#   mixed                  none of the above reaches 7 of 8
+#   not_measured           US: past confirmation times of Yahoo dates are not kept
+# quarters_in_time counts the quarters with a notice 6 or more trading days before.
+schema_version: 1
+as_of: 2026-12-16
+sources:
+  - "KR: DART filing list and notice texts, 2024Q4 to 2026Q3 results, retrieved 2026-11-27 (K-1A)"
+  - "US: SEC EDGAR submissions, 8 quarters to 2026-12-09, retrieved 2026-12-15 (K-1C-1)"
+entries:
+  - ticker: "005930"
+    market: KR
+    first_release: prelim_without_notice
+    quarters_observed: 8
+    quarters_in_time: 0
+  - ticker: "000660"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 8
+  - ticker: "373220"
+    market: KR
+    first_release: prelim_without_notice
+    quarters_observed: 8
+    quarters_in_time: 0
+  - ticker: "005380"
+    market: KR
+    first_release: notice_late
+    quarters_observed: 8
+    quarters_in_time: 0
+    other_filings:
+      within_days_of_quarter_end: 5
+      note: "separate-basis operating results, filed early every month"
+  - ticker: "035420"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 8
+  - ticker: "068270"
+    market: KR
+    first_release: mixed
+    quarters_observed: 8
+    quarters_in_time: 1
+  - ticker: "005490"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 8
+  - ticker: "051910"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 7
+  - ticker: "066570"
+    market: KR
+    first_release: prelim_without_notice
+    quarters_observed: 8
+    quarters_in_time: 0
+  - ticker: "105560"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 8
+  - ticker: "055550"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 8
+  - ticker: "069960"
+    market: KR
+    first_release: notice_late
+    quarters_observed: 8
+    quarters_in_time: 1
+  - ticker: "001680"
+    market: KR
+    first_release: no_notice
+    quarters_observed: 8
+    quarters_in_time: 0
+  - ticker: "006280"
+    market: KR
+    first_release: no_notice
+    quarters_observed: 8
+    quarters_in_time: 0
+  - ticker: "000120"
+    market: KR
+    first_release: notice_in_time
+    quarters_observed: 8
+    quarters_in_time: 8
+  - ticker: "AAPL"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "MSFT"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "NVDA"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "AVGO"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "AMZN"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "TSLA"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+    other_filings:
+      within_days_of_quarter_end: 5
+      note: "quarterly deliveries, 8-K item 2.02"
+  - ticker: "GM"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "GOOGL"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "META"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "JNJ"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "UNH"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "CVX"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+    other_filings:
+      within_days_of_quarter_end: 10
+      note: "outlook before the results, 8-K item 2.02, seen once (2026-04-09)"
+  - ticker: "JPM"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "VST"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8
+  - ticker: "GEV"
+    market: US
+    first_release: not_measured
+    quarters_observed: 8

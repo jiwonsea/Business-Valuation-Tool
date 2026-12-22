@@ -25,11 +25,11 @@ Module-specific gotchas and methodology live in `.claude/rules/*.md`, each scope
 - `rnpv.md` — `engine/rnpv.py`, `reverse_rnpv.py`, `quality.py`, `output/sheets/rnpv.py`: rNPV revenue curve, PoS, reverse rNPV, quality restructuring.
 - `distress.md` — `engine/distress.py`: distress discount cap, cyclical exemption, segment tiers.
 - `monte-carlo.md` — `engine/monte_carlo.py`, `valuation_runner.py`: MC sampling, TV resampling, negative equity.
-- `pipeline.md` — `pipeline/**`: DART/Yahoo/yfinance data collection, `--auto` overwrite, ticker cache.
+- `pipeline.md` — `pipeline/**`: DART/Yahoo/yfinance data collection, `--auto` overwrite, ticker cache, the counted and key-safe calls of the earnings calendar (`earnings_sources.py`).
 - `ai.md` — `ai/**`: circuit breaker/fallback, prompt cache invalidation, LLM quota (≤4 calls/company).
 - `output.md` — `output/**`: console report sync, Excel filename local-vs-remote convention.
 - `db-backtest.md` — `db/**`, `backtest/**`, `calibration/**`: Supabase drift, persistence asymmetry, buckets, calibration.
-- `scheduler.md` — `scheduler/**`, `references/universe.yaml`, `references/trading_calendar.yaml`: weekly discovery/scoring, news matching, run state (`runs/state.db`, exit codes 3/4), selection universe (whole-or-refused reader, content hash), trading calendar (D-n, seal deadline, when to edit the file), Naver poster.
+- `scheduler.md` — `scheduler/**`, `references/universe.yaml`, `references/trading_calendar.yaml`, `references/earnings_practice.yaml`: weekly discovery/scoring, news matching, run state (`runs/state.db`, exit codes 3/4), selection universe (whole-or-refused reader, content hash), trading calendar (D-n, seal deadline, when to edit the file), earnings calendar (`runs/earnings.db`, revisions, checks, releases), Naver poster.
 
 ## Architecture
 
@@ -43,7 +43,7 @@ ValuationInput (YAML) → run_valuation() → ValuationResult → print_report()
 - `ai/` — LLM-based segment classification, peer recommendation, scenario design (Claude Sonnet 4).
 - `db/` — Supabase integration. `client.py` (singleton), `repository.py` (CRUD), `migrations.sql` (DDL).
 - `output/` — Excel 7-sheet (assumptions, D&A, SOTP, scenarios, DCF, sensitivity, cross-validation).
-- `scheduler/` — Weekly auto news collection + valuation. `weekly_run.py` (pipeline), `scoring.py` (importance), `run_state.py` (local run record: `runs/state.db`, one writer), `universe.py` (reader of `references/universe.yaml`, the list the target selection will pick from; not wired into a run yet), `trading_calendar.py` (reader of `references/trading_calendar.yaml`: KR/US closures and hours, D-n, seal deadline; not wired into a run yet), `strict_yaml.py` (strict YAML reading shared by those two).
+- `scheduler/` — Weekly auto news collection + valuation. `weekly_run.py` (pipeline), `scoring.py` (importance), `run_state.py` (local run record: `runs/state.db`, one writer), `universe.py` (reader of `references/universe.yaml`, the list the target selection will pick from), `trading_calendar.py` (reader of `references/trading_calendar.yaml`: KR/US closures and hours, D-n, seal deadline), `earnings_calendar.py` (next results day and release check per company, kept in `runs/earnings.db`; judging in `earnings_rules.py`, calling in `pipeline/earnings_sources.py`), `earnings_practice.py` (reader of `references/earnings_practice.yaml`), `strict_yaml.py` (strict YAML reading shared by the three readers). None of these four is wired into the weekly run yet.
 - `cli.py` — CLI entry point + `run_valuation()` (SOTP/DCF branching).
 - `orchestrator.py` — Profile → valuation → Excel pipeline wrapper.
 - `app.py` — Streamlit web UI.
@@ -62,6 +62,8 @@ python cli.py --weekly --markets KR --max-companies 5     # specify market/count
 python cli.py --weekly --dry-run                          # discovery only, skip valuation
 python cli.py --backtest --backtest-min-age 90            # calibration backtesting report
 python -m scheduler.weekly_run                            # direct module execution (exit 3: run state unavailable, 4: record incomplete)
+python -m scheduler.earnings_calendar                     # one round: next results days and releases (needs DART_API_KEY; exit 3: not started, 4: some checks failed)
+python -m scheduler.earnings_calendar --show              # show the stored calendar, no outside call
 
 streamlit run app.py                                      # web UI
 pytest tests/                                             # tests
@@ -86,6 +88,7 @@ pip install -e ".[dev,pipeline,ai,ui,db]"                  # install dependencie
 - Weekly entry points call `run_weekly_recorded()`, which records the run in `runs/state.db`; `run_weekly()` called directly records nothing. Tests never write the repository's `runs/` (databases go under `tmp_path`).
 - `references/universe.yaml` is read only through `scheduler.universe.load_universe()` (the whole file or a `UniverseError`). Quote `ticker` and `dart_corp_code` (unquoted `000660` is the integer 432 to YAML); `sector` and `is_financial` are written by hand, never derived from `industry_code`.
 - To ask whether a day is a trading day, which day is D-n or when a market closes, use `scheduler.trading_calendar.load_trading_calendar()` (`references/trading_calendar.yaml`, KR and US, 2024-12-01 to 2027-12-31); do not count weekdays or add a calendar package. (Code that takes its days from a price series it already holds, as in `backtest/` and `forecast/`, is not affected.) A day outside the period raises `OutsideCalendarError`. Quote every time in the file (unquoted `15:30` is the integer 930 to YAML).
+- For a company's next results day or whether its results are out, use `scheduler.earnings_calendar.load_events()` (`runs/earnings.db`), not yfinance: `fetch_earnings_dates` stores a failed lookup as "no date". `day` is set only for `state == "scheduled"`; look at `schedule_check` before trusting `none`. Outside calls for it go through `pipeline/earnings_sources.py` only (counted, and the DART key stays in the one function that sends).
 - Env vars: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `DART_API_KEY`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `SUPABASE_URL`, `SUPABASE_KEY`.
 - Windows `python -c` one-liners that emit Korean fail with `UnicodeEncodeError: 'cp949'`. Prefix shell call with `PYTHONIOENCODING=utf-8` AND rewrap stdout: `sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')`. Running as a saved `.py` script usually avoids this; inline `-c` invocation does not.
 

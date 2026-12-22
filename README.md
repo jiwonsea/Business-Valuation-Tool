@@ -115,8 +115,8 @@ backtest/        7 Python files — calibration infrastructure
 └── __init__.py
 
 discovery/       News-driven company recommendation pipeline
-scheduler/       Weekly automation (news → scoring → valuation → delivery) + local run state (runs/state.db) + selection universe reader (universe.py) + trading calendar (trading_calendar.py)
-references/      Dated assumption files + the selection universe (universe.yaml) + the KR/US trading calendar (trading_calendar.yaml)
+scheduler/       Weekly automation (news → scoring → valuation → delivery) + local run state (runs/state.db) + selection universe reader (universe.py) + trading calendar (trading_calendar.py) + earnings calendar (earnings_calendar.py)
+references/      Dated assumption files + the selection universe (universe.yaml) + the KR/US trading calendar (trading_calendar.yaml) + how each company announces (earnings_practice.yaml)
 output/          Excel builder (7-sheet workbook with charts)
 db/              Supabase persistence (valuations, snapshots, outcomes)
 ```
@@ -191,7 +191,7 @@ Every weekly run started with `python cli.py --weekly` or `python -m scheduler.w
 
 ## Selection Universe
 
-[references/universe.yaml](references/universe.yaml) lists the companies the planned target selection will pick from, and [scheduler/universe.py](scheduler/universe.py) is its reader: `load_universe()` returns the whole validated list or raises `UniverseError` with every problem it found (an unquoted ticker that YAML read as a number, a sector outside the fixed list, a repeated ticker, and so on). The file currently holds **30 pilot companies** (15 Korea, 15 US) and says so itself (`coverage: pilot`). It is not the full KOSPI200 + S&P500 universe, and nothing in the weekly run reads it yet. The sector, the financial flag and the semiconductor flag are this repository's own hand classification, not an official one; the industry code is the raw KSIC or SIC code, kept as a record.
+[references/universe.yaml](references/universe.yaml) lists the companies the planned target selection will pick from, and [scheduler/universe.py](scheduler/universe.py) is its reader: `load_universe()` returns the whole validated list or raises `UniverseError` with every problem it found (an unquoted ticker that YAML read as a number, a sector outside the fixed list, a repeated ticker, and so on). The file currently holds **30 pilot companies** (15 Korea, 15 US) and says so itself (`coverage: pilot`). It is not the full KOSPI200 + S&P500 universe, and nothing in the weekly run reads it yet; the earnings calendar below does. The sector, the financial flag and the semiconductor flag are this repository's own hand classification, not an official one; the industry code is the raw KSIC or SIC code, kept as a record.
 
 ## Trading Calendar
 
@@ -206,6 +206,30 @@ Every weekly run started with `python cli.py --weekly` or `python -m scheduler.w
 | Which is the last regular session before the results come out? | `seal_deadline(market, D, timing)` |
 
 A day outside the period is refused, never guessed, so the file needs the next year's dates every December. Holidays announced after its `as_of` date are not in it until someone adds them. Nothing in the weekly run reads the calendar yet.
+
+## Earnings Calendar
+
+```bash
+python -m scheduler.earnings_calendar          # ask once about every company of the universe, then show the calendar
+python -m scheduler.earnings_calendar --show   # show what is stored; no outside call
+```
+
+One round asks, for each company of the selection universe, when its next results come out and whether they are out. Korean days come from the notices companies file with DART, US days from Yahoo Finance, US releases from SEC EDGAR. The answers are kept in `runs/earnings.db` (SQLite, local, not tracked), and nothing in the weekly run uses them yet. A round over the 30 pilot companies takes about half a minute and 60 to 80 requests, none of them paid (63 when no new notice has to be read). It needs `DART_API_KEY` for the Korean half.
+
+| What is stored | Meaning |
+|----------------|---------|
+| `scheduled` | The company has announced the day (KR), or Yahoo marks it as confirmed (US) |
+| `unconfirmed` | Yahoo only estimates the day. The estimate is kept for the record and never shown as a schedule |
+| `conflict` | Yahoo confirms two different days, one for the results and one for the call |
+| `none` | The source answered, and there is no day |
+| `not_recorded` | Only the release is known: no day was stored for that quarter before the results were out |
+| `released` / `suspected` | The results are out, with the first public day / a filing that may be the results and may not |
+
+Every change of a day is a new numbered revision with the time it was first seen; nothing is overwritten. A question that failed is recorded as a failed check, never as "no schedule". The exit code is 0 when every check succeeded, 4 when some failed, and 3 when the round did not start.
+
+The day is the local day on which the numbers are first public: the New York day for a US company. Korean notices give the time of the conference call, not of the results, so the part of the day is always `unknown` for Korean companies.
+
+[references/earnings_practice.yaml](references/earnings_practice.yaml) records by hand how each company announced its last eight quarters. It only labels what is shown. Seven of the 15 Korean pilots announced the day six or more trading days ahead in at least seven of those eight quarters; three usually published preliminary results without announcing a day first.
 
 ## Environment Variables
 

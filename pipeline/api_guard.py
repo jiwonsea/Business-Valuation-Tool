@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote, quote_plus
 
 import portalocker
 
@@ -496,6 +497,50 @@ def _get_retry_after(exc: Exception) -> float | None:
     return None
 
 
+# Providers whose API key travels in the query string, and the variable it is
+# read from. For these, api_guard() masks the key in every error it lets out.
+_QUERY_KEY_ENV = {"dart": "DART_API_KEY", "edinet": "EDINET_API_KEY"}
+
+
+def mask_secret(exc: BaseException, secret: str | None) -> None:
+    """Replace *secret* with *** in *exc* and in every error it carries.
+
+    httpx writes the whole request URL into the text of a status error, and a
+    server can repeat what it was sent in a redirect, an error body or a
+    malformed answer (httpx then chains the httpcore error). Only str and bytes
+    args change, in place: any other arg is left as it is, and attributes such
+    as exc.request.url still hold the secret and must not be logged.
+    """
+    if not secret:
+        return
+    forms = {secret, quote(secret, safe=""), quote_plus(secret)}
+
+    def masked(arg: object) -> object:
+        for form in forms:
+            if isinstance(arg, str):
+                arg = arg.replace(form, "***")
+            elif isinstance(arg, bytes):
+                # UnicodeDecodeError keeps the body it could not read as an arg.
+                arg = arg.replace(form.encode(), b"***")
+        return arg
+
+    # An error can carry another one as its cause, as its context or as an arg.
+    # httpcore's error holds the h11 error as its arg and as a context it hides
+    # ("from None"), and prints the h11 text as its own: follow all three.
+    seen: set[int] = set()
+    todo: list[BaseException] = [exc]
+    while todo:
+        link = todo.pop()
+        if id(link) in seen:
+            continue
+        seen.add(id(link))
+        cleaned = tuple(masked(arg) for arg in link.args)
+        if cleaned != link.args:  # an error that holds no form of it is not touched
+            link.args = cleaned
+        carried = (link.__cause__, link.__context__, *link.args)
+        todo.extend(item for item in carried if isinstance(item, BaseException))
+
+
 # ---------------------------------------------------------------------------
 # Decorator
 # ---------------------------------------------------------------------------
@@ -517,6 +562,7 @@ def api_guard(provider: str) -> Callable:
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             guard = ApiGuard.get()
             cfg = guard._get_config(provider)
+            key_env = _QUERY_KEY_ENV.get(provider)
 
             last_exc: Exception | None = None
 
@@ -524,13 +570,18 @@ def api_guard(provider: str) -> Callable:
                 # Pre-call checks (quota + circuit)
                 guard.check(provider)
 
+                # Read for every attempt, as the call does each time it sends.
+                secret = os.environ.get(key_env) if key_env else None
                 try:
                     result = func(*args, **kwargs)
                     guard.record_success(provider)
                     return result
-                except (ValueError, TypeError, KeyError):
+                except (ValueError, TypeError, KeyError) as exc:
+                    mask_secret(exc, secret)
                     raise  # Programming errors bypass circuit breaker
                 except Exception as exc:
+                    # Before anything logs it, here or in a caller.
+                    mask_secret(exc, secret)
                     last_exc = exc
 
                     if (

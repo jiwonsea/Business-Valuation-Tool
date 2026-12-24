@@ -12,6 +12,7 @@ import os
 import time
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote, quote_plus
 
 from forecast.pipeline._ssl_setup import ensure_ssl_env
 from forecast.schemas.models import QuarterlyActual, SegmentForecast
@@ -45,6 +46,42 @@ REPRT_CODES_BY_QUARTER = {
     3: REPRT_CODE_Q3,
     4: REPRT_CODE_ANNUAL,
 }
+
+
+def _mask_key(exc: BaseException, key: str) -> None:
+    """Replace the API key with *** in *exc* and in every error it carries.
+
+    httpx writes the request URL, crtfc_key included, into the text of a status
+    error, and a server can repeat what it was sent in a redirect, an error body
+    or a malformed answer. Only str and bytes args change. Same rule as
+    pipeline.api_guard.mask_secret(), which this layer does not import.
+    """
+    forms = {key, quote(key, safe=""), quote_plus(key)}
+
+    def masked(arg: object) -> object:
+        for form in forms:
+            if isinstance(arg, str):
+                arg = arg.replace(form, "***")
+            elif isinstance(arg, bytes):
+                # UnicodeDecodeError keeps the body it could not read as an arg.
+                arg = arg.replace(form.encode(), b"***")
+        return arg
+
+    # An error can carry another one as its cause, as its context or as an arg.
+    # httpcore's error holds the h11 error as its arg and as a context it hides
+    # ("from None"), and prints the h11 text as its own: follow all three.
+    seen: set[int] = set()
+    todo: list[BaseException] = [exc]
+    while todo:
+        link = todo.pop()
+        if id(link) in seen:
+            continue
+        seen.add(id(link))
+        cleaned = tuple(masked(arg) for arg in link.args)
+        if cleaned != link.args:
+            link.args = cleaned
+        carried = (link.__cause__, link.__context__, *link.args)
+        todo.extend(item for item in carried if isinstance(item, BaseException))
 
 
 def fetch_quarterly_financials(
@@ -82,6 +119,7 @@ def fetch_quarterly_financials(
                 json.dump(data, f, ensure_ascii=False, indent=2)
             return data
         except Exception as exc:
+            _mask_key(exc, api_key)
             last_error = exc
             time.sleep(0.5 * (attempt + 1))
     assert last_error is not None

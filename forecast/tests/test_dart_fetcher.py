@@ -74,6 +74,17 @@ def _falsy_cause(request: httpx.Request) -> httpx.Response:
     raise httpx.RemoteProtocolError(f"broken: {request.url}", request=request) from _FalsyError(f"sent {request.url}")
 
 
+class _SealedError(Exception):
+    """Refuses "error.args = ...", as an error that is a frozen dataclass does."""
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"cannot assign to field {name!r}")
+
+
+def _sealed_cause(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError(f"down: {request.url}", request=request) from _SealedError(f"sent {request.url}")
+
+
 def _not_text(request: httpx.Request) -> httpx.Response:
     """A body that repeats the request and is not UTF-8: the error keeps the bytes as an arg."""
     return httpx.Response(200, content=str(request.url).encode() + b"\xff", request=request)
@@ -91,6 +102,7 @@ ANSWERS = {
     "error-body": _error_body,
     "malformed-answer": _malformed,
     "malformed-answer-with-a-falsy-cause": _falsy_cause,
+    "error-with-a-cause-that-refuses-a-change": _sealed_cause,
     "body-that-is-not-text": _not_text,
 }
 
@@ -157,9 +169,14 @@ def test_api_key_in_the_error_chain_httpx_really_raises_is_masked(monkeypatch, t
             except TimeoutError:
                 continue
             with connection:
+                connection.settimeout(0.1)  # accept() hands out a socket that waits for ever
                 head = b""
-                while b"\r\n\r\n" not in head:  # the whole request, so the close is clean
-                    chunk = connection.recv(65536)
+                # the whole request, so the close is clean
+                while b"\r\n\r\n" not in head and not stop.is_set():
+                    try:
+                        chunk = connection.recv(65536)
+                    except TimeoutError:
+                        continue
                     if not chunk:
                         break
                     head += chunk
@@ -180,6 +197,7 @@ def test_api_key_in_the_error_chain_httpx_really_raises_is_masked(monkeypatch, t
         thread.join(timeout=5)
         server.close()
 
+    assert not thread.is_alive()
     assert "***" in str(raised.value)
     shown = str(raised.value) + repr(raised.value) + "".join(traceback.format_exception(raised.value))
     assert FAKE_KEY not in shown

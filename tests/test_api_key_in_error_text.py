@@ -231,10 +231,15 @@ def echoing_server(monkeypatch):
             except TimeoutError:
                 continue
             with connection:
+                # accept() hands out a socket that waits for ever.
+                connection.settimeout(0.1)
                 head = b""
                 # The whole request is read, so that the close is a clean one.
-                while b"\r\n\r\n" not in head:
-                    chunk = connection.recv(65536)
+                while b"\r\n\r\n" not in head and not stop.is_set():
+                    try:
+                        chunk = connection.recv(65536)
+                    except TimeoutError:
+                        continue
                     if not chunk:
                         break
                     head += chunk
@@ -248,6 +253,7 @@ def echoing_server(monkeypatch):
     stop.set()
     thread.join(timeout=5)
     server.close()
+    assert not thread.is_alive()
 
 
 def test_key_in_the_error_chain_httpx_really_raises_is_masked(
@@ -297,6 +303,51 @@ def test_an_error_in_the_chain_that_holds_no_key_is_not_touched(monkeypatch):
 
     assert raised.value.__context__ is outer
     assert outer.args is args_before
+
+
+class _SealedError(Exception):
+    """Refuses "error.args = ...", as an error that is a frozen dataclass does."""
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"cannot assign to field {name!r}")
+
+
+def _sealed_itself() -> None:
+    raise _SealedError(f"sent crtfc_key={FAKE_KEY}")
+
+
+def _sealed_as_the_cause() -> None:
+    raise httpx.ConnectError("down") from _SealedError(f"sent crtfc_key={FAKE_KEY}")
+
+
+# What is raised and how often the call is tried: the sealed error is not one
+# that api_guard() retries, a connection error is (max_retries=3 for dart).
+SEALED = {
+    "the-error-raised": (_sealed_itself, _SealedError, 1),
+    "its-cause": (_sealed_as_the_cause, httpx.ConnectError, 4),
+}
+
+
+@pytest.mark.parametrize("case", SEALED.values(), ids=SEALED.keys())
+def test_error_that_refuses_a_change_of_its_args_is_masked_as_well(caplog, case):
+    fail, raised_type, tries = case
+    calls: list[int] = []
+
+    @api_guard("dart")
+    def call():
+        calls.append(1)
+        fail()
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(raised_type) as raised:
+            call()
+
+    # Tried and counted as any other error: the masking raises nothing of its own.
+    assert len(calls) == tries
+    assert ApiGuard.get()._circuits["dart"].consecutive_failures == 1
+    assert not _holds_a_key(caplog.text)
+    assert not _holds_a_key(_shown(raised.value))
+    assert "***" in _shown(raised.value)  # the text did hold it
 
 
 def test_key_that_changes_while_the_call_retries_is_masked_too(monkeypatch, caplog):

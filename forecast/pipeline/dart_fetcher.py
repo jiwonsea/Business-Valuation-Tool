@@ -79,7 +79,9 @@ def _mask_key(exc: BaseException, key: str) -> None:
         seen.add(id(link))
         cleaned = tuple(masked(arg) for arg in link.args)
         if cleaned != link.args:
-            link.args = cleaned
+            # Written where BaseException keeps them: a class can forbid
+            # "link.args = ..." (a frozen dataclass), and it is masked all the same.
+            BaseException.args.__set__(link, cleaned)
         carried = (link.__cause__, link.__context__, *link.args)
         todo.extend(item for item in carried if isinstance(item, BaseException))
 

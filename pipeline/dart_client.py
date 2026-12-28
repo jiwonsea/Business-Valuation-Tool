@@ -35,7 +35,7 @@ def _get_api_key() -> str:
 
 def _load_corp_code_xml() -> ET_Element:
     """Load corpCode.xml (disk cache first, re-download on expiry)."""
-    from .api_guard import ApiGuard
+    from .api_guard import ApiGuard, mask_secret
 
     guard = ApiGuard.get()
 
@@ -51,8 +51,14 @@ def _load_corp_code_xml() -> ET_Element:
     guard.check("dart")
     logger.info("corpCode.xml 다운로드 중 (~8MB)...")
     key = _get_api_key()
-    resp = httpx.get(f"{DART_BASE}/corpCode.xml", params={"crtfc_key": key}, timeout=30)
-    resp.raise_for_status()
+    try:
+        resp = httpx.get(
+            f"{DART_BASE}/corpCode.xml", params={"crtfc_key": key}, timeout=30
+        )
+        resp.raise_for_status()
+    except Exception as exc:
+        mask_secret(exc, key)  # not behind @api_guard, which does this for the others
+        raise
     guard.record_success("dart")
 
     with zipfile.ZipFile(io.BytesIO(resp.content)) as z:

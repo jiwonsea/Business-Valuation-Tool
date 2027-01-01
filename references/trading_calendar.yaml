@@ -10,7 +10,7 @@
 # A day outside first_day..last_day is refused, never guessed. When to edit this file:
 #   - every December: add the next year's block for both markets, move last_day and as_of
 #   - mid December: KRX announces the opening time of the first session of the year
-#     (2027-01-04 was not announced on as_of; the two years before opened at 10:00)
+#     (10:00 in 2025, 2026 and 2027; the 2027 row was added after as_of, see the KR sources)
 #   - early November: KRX announces the hours of the college entrance exam day
 #     (2027 not announced on as_of; the two years before ran 10:00-16:30)
 #   - whenever a temporary holiday or an unscheduled closure is announced
@@ -24,6 +24,7 @@ markets:
       - "KRX closing days, open.krx.co.kr MKD01100305, years 2024 to 2027, read 2026-12-15"
       - "KRX regular session 09:00-15:30, regulation.krx.co.kr RGL03010100, read 2026-12-15"
       - "KRX releases of 2024-12-17 and 2025-12-18 (first session of the year), 2025-10-30 and 2026-11-05 (exam day); hours as reported by the press"
+      - "KRX market notice of 2026-12-17 (first session of 2027, regular session 10:00-15:30), kind.krx.co.kr 20261216003059, read 2027-01-01"
       - "DART daily filing list, dart.fss.or.kr dsac001, for filings_accepted, read 2026-12-15"
     years:
       - year: 2024
@@ -98,6 +99,8 @@ markets:
           - {date: 2027-10-11, name: "한글날(대체휴일)"}
           - {date: 2027-12-27, name: "성탄절(대체휴일)"}
           - {date: 2027-12-31, name: "연말휴장일", filings_accepted: true}
+        special_hours:
+          - {date: 2027-01-04, open: "10:00", close: "15:30", name: "연초 개장일"}
   US:
     sources:
       - "NYSE holidays and trading hours, nyse.com/trade/hours-calendars, 2026 to 2028, read 2026-12-15"
